@@ -36,6 +36,7 @@ OUT = SITE / "bridge.bin"
 API = "https://api.themoviedb.org/3"
 K = 20            # cross-type neighbours kept per title
 MIN_SIM = 0.05    # weaker links are noise
+POP_GAMMA = 4     # neighbours are chosen by sim * popularity percentile^4 (matches docs/hybrid.js)
 NONE = 65535
 # how much each kind of evidence counts; keywords and people carry the most
 GROUP_WEIGHTS = {"genre": 0.6, "keyword": 1.0, "person": 0.8, "text": 0.5, "lang": 0.3, "decade": 0.2}
@@ -142,12 +143,15 @@ def features(metas, years):
 
 
 def top_k(S):
-    """Top-K columns per row of a dense similarity matrix, as (indices, quantized sims)."""
+    """Top-K columns per row of a dense similarity matrix, as (indices, quantized raw sims).
+    Columns are ranked by sim x popularity, the same weighting the browser applies, so the
+    K slots go to titles that can actually rank. Columns are in catalog (most-popular-first) order."""
     k = min(K, S.shape[1])
-    idx = np.argpartition(-S, k - 1, axis=1)[:, :k]
+    weighted = S * ((1 - np.arange(S.shape[1]) / S.shape[1]) ** POP_GAMMA)[None, :]
+    idx = np.argpartition(-weighted, k - 1, axis=1)[:, :k]
+    order = np.argsort(-np.take_along_axis(weighted, idx, axis=1), axis=1)
+    idx = np.take_along_axis(idx, order, axis=1)
     sims = np.take_along_axis(S, idx, axis=1)
-    order = np.argsort(-sims, axis=1)
-    idx, sims = np.take_along_axis(idx, order, axis=1), np.take_along_axis(sims, order, axis=1)
     out_idx = np.full((S.shape[0], K), NONE, dtype=np.uint16)
     out_sim = np.zeros((S.shape[0], K), dtype=np.uint8)
     keep = sims >= MIN_SIM

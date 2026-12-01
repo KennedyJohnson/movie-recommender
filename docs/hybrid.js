@@ -7,6 +7,10 @@
 // "similar content", not "people who liked X also liked Y".
 const Hybrid = (() => {
   const BRIDGE = 0.6;
+  // Content similarity alone favours obscure titles. Cross links are scaled by
+  // popularity percentile ^ POP_GAMMA; 4 was picked by eye on real data (γ0: "The Time
+  // Tunnel" for Nolan fans; γ4: Goodfellas/The Departed for Sopranos fans, Friends for rom-coms).
+  const POP_GAMMA = 4;
   const NEUTRAL = 3;
   let movies, shows, bridge, loading;
 
@@ -72,7 +76,8 @@ const Hybrid = (() => {
       if (i === undefined || r === NEUTRAL) continue;
       const w = (r - NEUTRAL) ** 3;
       for (const [t, sim] of adj[i]) {
-        const push = w * sim;
+        // catalogs are most-popular first, so 1 - t/len is the title's popularity percentile
+        const push = w * sim * (1 - t / dst.length) ** POP_GAMMA;
         scores[t] += push;
         any = true;
         if (push > v1[t]) { v2[t] = v1[t]; id2[t] = id1[t]; v1[t] = push; id1[t] = i; }
