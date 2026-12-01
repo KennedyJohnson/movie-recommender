@@ -7,12 +7,16 @@
   <meta name="description" content="Rate a few movies and get personalized recommendations from a matrix factorization model trained on 33M MovieLens ratings.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="top">
     <div class="wrap top-inner">
       <h1>Movie Recommender</h1>
+      <div id="mode-switch" class="mode-switch" role="group" aria-label="Recommend movies or TV shows" hidden>
+        <button class="mode-btn active" data-mode="movie" aria-pressed="true">Movies</button>
+        <button class="mode-btn" data-mode="tv" aria-pressed="false">TV</button>
+      </div>
       <nav>
         <button class="tab active" data-view="rate">Rate</button>
         <button class="tab" data-view="recs">For you <span id="rated-count" class="pill">0</span></button>
@@ -23,7 +27,7 @@
 
   <main class="wrap">
     <section id="view-rate">
-      <p class="lede">Rate at least <strong>5 movies</strong> you've seen. The model solves for your taste
+      <p id="rate-lede" class="lede">Rate at least <strong>5 movies</strong> you've seen. The model solves for your taste
         profile on the fly and ranks over 12,000 movies for you.</p>
       <details id="import" class="import">
         <summary>Import ratings from Letterboxd</summary>
@@ -46,7 +50,7 @@
         <select id="rec-genre" aria-label="Filter recommendations by genre"><option value="">All genres</option></select>
         <input id="year-min" type="number" inputmode="numeric" min="1800" max="2100" placeholder="From year" aria-label="Earliest release year">
         <input id="year-max" type="number" inputmode="numeric" min="1800" max="2100" placeholder="To year" aria-label="Latest release year">
-        <label class="check"><input id="hide-rated" type="checkbox" checked> Hide movies I've rated</label>
+        <label class="check"><input id="hide-rated" type="checkbox" checked> <span id="hide-rated-text">Hide movies I've rated</span></label>
         <button id="reset" class="ghost">Clear my ratings</button>
       </div>
       <p id="recs-status" class="lede"></p>
@@ -124,6 +128,14 @@
         under a millisecond. The site shows
         the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
 
+      <h3>TV shows</h3>
+      <p>MovieLens has no TV ratings, so the TV side doesn't use EASE. Instead, a monthly script pulls a few
+        thousand of the most-voted series on TMDB along with each one's "recommendations" list. Each show you
+        rate votes for the shows on its list (and, more weakly, for shows that list it), with earlier picks
+        counting more. Votes use the same star weighting as movies, so a 5-star show counts 8 times as much as a
+        4-star one. This is a ranking over TMDB's links rather than a trained model, so the evaluation numbers
+        above don't apply to it.</p>
+
       <p class="sub">Full code, evaluation scripts and results:
         <a href="https://github.com/KennedyJohnson/movie-recommender">github.com/KennedyJohnson/movie-recommender</a></p>
     </section>
@@ -148,7 +160,7 @@
       <a href="https://www.themoviedb.org/" aria-label="The Movie Database (TMDB)">
         <img class="tmdb-logo" src="tmdb-logo.svg" alt="TMDB logo">
       </a>
-      <p>Movie posters are provided by <a href="https://www.themoviedb.org/">TMDB</a>.
+      <p>Movie and TV posters and TV show data are provided by <a href="https://www.themoviedb.org/">TMDB</a>.
         This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </div>
     <p>Recommendations are learned from the <a href="https://grouplens.org/datasets/movielens/">MovieLens</a>
@@ -161,6 +173,7 @@
       <a href="https://github.com/KennedyJohnson/movie-recommender">Source code and model comparison</a></p>
   </footer>
   <script src="recommender.js"></script>
+  <script src="tv.js"></script>
   <script src="app.js"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

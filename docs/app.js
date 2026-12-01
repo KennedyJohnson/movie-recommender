@@ -5,11 +5,25 @@ const GENRES = ["Action", "Adventure", "Animation", "Children", "Comedy", "Crime
   "Thriller", "War", "Western"];
 
 const $ = (id) => document.getElementById(id);
-const store = {
-  load() { try { return JSON.parse(localStorage.getItem("ratings")) || {}; } catch { return {}; } },
-  save(r) { try { localStorage.setItem("ratings", JSON.stringify(r)); } catch {} },
+
+// Movies use the EASE model (recommender.js); TV uses TMDB recommendation links (tv.js).
+// Each mode keeps its own ratings, since movie and TV ids come from different catalogs.
+const MODES = {
+  movie: { rec: Rec, key: "ratings", noun: "movie", nouns: "movies",
+    lede: "Rate at least <strong>5 movies</strong> you've seen. The model solves for your taste profile on the fly and ranks over 12,000 movies for you." },
+  tv: { rec: TV, key: "tvRatings", noun: "show", nouns: "shows",
+    lede: "Rate at least <strong>5 TV shows</strong> you've watched. Suggestions come from TMDB's show-to-show recommendations across thousands of popular series." },
 };
-let ratings = store.load(); // movieId -> rating
+let mode = localStorage.getItem("mode") === "tv" ? "tv" : "movie";
+const M = () => MODES[mode];
+const R = () => M().rec;
+const plural = (n) => (n === 1 ? M().noun : M().nouns);
+
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem(M().key)) || {}; } catch { return {}; } },
+  save(r) { try { localStorage.setItem(M().key, JSON.stringify(r)); } catch {} },
+};
+let ratings = store.load(); // id -> rating, for the current mode
 let offset = 0;
 
 function el(tag, attrs = {}, ...children) {
@@ -94,7 +108,7 @@ async function loadRateGrid(reset) {
   if (reset) { offset = 0; pool = null; $("rate-grid").replaceChildren(); }
   if (!pool) {
     const random = $("sort").value === "random";
-    pool = await Rec.popular(random ? RANDOM_POOL : Infinity, $("genre-filter").value, 0);
+    pool = await R().popular(random ? RANDOM_POOL : Infinity, $("genre-filter").value, 0);
     if (random) for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   }
   const movies = pool.slice(offset, offset + 40);
@@ -110,10 +124,10 @@ function onSearch() {
   searchTimer = setTimeout(async () => {
     try {
       if (q.length < 2) return await loadRateGrid(true);
-      const movies = await Rec.search(q, 24);
+      const movies = await R().search(q, 24);
       if ($("search").value.trim() !== q) return; // the user kept typing
       $("rate-grid").replaceChildren(...(movies.length ? movies.map(rateCard)
-        : [el("p", { class: "empty" }, `No movies match “${q}”. Try another title.`)]));
+        : [el("p", { class: "empty" }, `No ${M().nouns} match “${q}”. Try another title.`)]));
       $("more").hidden = true;
     } catch (err) {
       console.error(err);
@@ -128,7 +142,7 @@ function updateBar() {
   $("go").disabled = n < MIN_RATINGS;
   $("bar-text").textContent = n < MIN_RATINGS
     ? `Rated ${n} of ${MIN_RATINGS}: keep going`
-    : `Rated ${n} movies`;
+    : `Rated ${n} ${plural(n)}`;
 }
 
 let recsRequest = 0;
@@ -139,14 +153,14 @@ async function loadRecs() {
   const request = ++recsRequest; // a slower, older request must not overwrite a newer one
   const n = Object.keys(ratings).length;
   if (n < MIN_RATINGS) {
-    $("recs-status").textContent = `Rate ${MIN_RATINGS - n} more movie${MIN_RATINGS - n === 1 ? "" : "s"} to unlock recommendations.`;
+    $("recs-status").textContent = `Rate ${MIN_RATINGS - n} more ${plural(MIN_RATINGS - n)} to unlock recommendations.`;
     $("rec-grid").replaceChildren();
     $("recs-more").hidden = true;
     ranking = [];
     return;
   }
-  $("recs-status").textContent = "Finding movies for you…";
-  const all = await Rec.recommend(ratings);
+  $("recs-status").textContent = `Finding ${M().nouns} for you…`;
+  const all = await R().recommend(ratings);
   if (request !== recsRequest) return;
   ranking = all;
   recsLimit = 40;
@@ -170,14 +184,14 @@ function renderRecs() {
     && (!yearBounded || (m.year != null && (from == null || m.year >= from) && (to == null || m.year <= to))));
   if (!matches.length) {
     $("recs-status").textContent = ranking.length
-      ? "No movies match these filters. Try widening them."
-      : "Rate a few movies you liked (4 or 5 stars) so the model knows your taste.";
+      ? `No ${M().nouns} match these filters. Try widening them.`
+      : `Rate a few ${M().nouns} you liked (4 or 5 stars) so the model knows your taste.`;
     $("rec-grid").replaceChildren();
     $("recs-more").hidden = true;
     return;
   }
   const shown = matches.slice(0, recsLimit);
-  $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ratings. ${matches.length} movie${matches.length === 1 ? "" : "s"} match your filters.`;
+  $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ratings. ${matches.length} ${plural(matches.length)} match${matches.length === 1 ? "es" : ""} your filters.`;
   $("rec-grid").replaceChildren(...shown.map(recCard));
   $("recs-more").hidden = shown.length >= matches.length;
 }
@@ -259,11 +273,11 @@ async function showSimilar(movie) {
   $("similar-grid").replaceChildren();
   $("similar").showModal();
   try {
-    const movies = await Rec.similar(movie.id, 12);
+    const movies = await R().similar(movie.id, 12);
     $("similar-grid").replaceChildren(...movies.map(rateCard));
   } catch (err) {
     console.error(err);
-    $("similar-grid").replaceChildren(el("p", { class: "lede" }, "Couldn't load similar movies. Try again."));
+    $("similar-grid").replaceChildren(el("p", { class: "lede" }, `Couldn't load similar ${M().nouns}. Try again.`));
   }
 }
 
@@ -283,9 +297,40 @@ function fail(err) {
   $("recs-status").textContent = "Something went wrong loading recommendations. Try refreshing the page.";
 }
 
-for (const select of [$("genre-filter"), $("rec-genre")]) {
-  select.append(...GENRES.map((g) => el("option", { value: g }, g)));
+async function fillGenres() {
+  const genres = mode === "tv" ? await TV.genres() : GENRES;
+  for (const select of [$("genre-filter"), $("rec-genre")]) {
+    select.replaceChildren(el("option", { value: "" }, "All genres"), ...genres.map((g) => el("option", { value: g }, g)));
+  }
 }
+
+// Copy that names the catalog ("movie", "show") is refreshed whenever the mode changes.
+function applyModeText() {
+  document.querySelectorAll(".mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === mode);
+    b.setAttribute("aria-pressed", b.dataset.mode === mode);
+  });
+  $("rate-lede").innerHTML = M().lede;
+  $("search").placeholder = `Search for a ${M().noun}…`;
+  $("hide-rated-text").textContent = `Hide ${M().nouns} I've rated`;
+  $("import").hidden = mode !== "movie"; // Letterboxd only logs films
+}
+
+async function setMode(next) {
+  if (next === mode) return;
+  mode = next;
+  try { localStorage.setItem("mode", mode); } catch {}
+  ratings = store.load();
+  ranking = [];
+  $("search").value = "";
+  applyModeText();
+  updateBar();
+  await fillGenres();
+  if (!$("view-recs").hidden) loadRecs().catch(fail);
+  await loadRateGrid(true);
+}
+
+document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode).catch(console.error)));
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.view)));
 $("go").addEventListener("click", () => show("recs"));
 $("more").addEventListener("click", () => loadRateGrid(false).catch(console.error));
@@ -298,7 +343,7 @@ for (const id of ["rec-genre", "year-min", "year-max", "hide-rated"]) {
 $("recs-more").addEventListener("click", () => { recsLimit += 40; renderRecs(); });
 $("lb-file").addEventListener("change", (e) => {
   const file = e.target.files[0];
-  if (!file) return;
+  if (!file || mode !== "movie") return;
   importLetterboxd(file).catch((err) => {
     console.error(err);
     $("import-status").textContent = err.message || "Could not read that file.";
@@ -307,10 +352,18 @@ $("lb-file").addEventListener("change", (e) => {
 $("reset").addEventListener("click", () => { ratings = {}; store.save(ratings); updateBar(); show("rate"); loadRateGrid(true).catch(console.error); });
 $("close-similar").addEventListener("click", () => $("similar").close());
 
-updateBar();
-if (["recs", "methods"].includes(location.hash.slice(1))) show(location.hash.slice(1));
-loadRateGrid(true).catch((err) => {
+(async () => {
+  // Hide the TV option if its catalog isn't published (e.g. before the first TMDB fetch).
+  const tvReady = await TV.catalog().then(() => true, () => false);
+  $("mode-switch").hidden = !tvReady;
+  if (!tvReady && mode === "tv") { mode = "movie"; ratings = store.load(); }
+  applyModeText();
+  updateBar();
+  await fillGenres();
+  if (["recs", "methods"].includes(location.hash.slice(1))) show(location.hash.slice(1));
+  await loadRateGrid(true);
+})().catch((err) => {
   console.error(err);
   $("rate-grid").replaceChildren(el("p", { class: "lede" },
-    "Couldn't load the movie list. Try refreshing the page."));
+    `Couldn't load the ${M().noun} list. Try refreshing the page.`));
 });

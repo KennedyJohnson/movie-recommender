@@ -1,6 +1,6 @@
 # Movie Recommender
 
-Rate a few movies and get a ranked list of what to watch next.
+Rate a few movies or TV shows and get a ranked list of what to watch next.
 
 **Live demo:** https://kennedyjohnson.github.io/movie-recommender/
 
@@ -58,6 +58,10 @@ Keeping only the 50, 100, 200 or 500 strongest weights per movie gives test nDCG
 - **New users:** visitors aren't in the training data, and EASE doesn't need them to be. A visitor's scores are the sum of the weight rows for the movies they rated 3.5★ or more, which takes under a millisecond with no retraining ([docs/recommender.js](docs/recommender.js)). Each recommendation is labelled "Because you liked X", where X is the rated movie whose weighted row added the most to its score. EASE is a sum over rated movies, so that attribution is exact rather than a post-hoc explanation. The API can still serve ALS, SVDF or PMF (`export_model.py als|svdf|pmf`).
 - **Serving:** only the pruned EASE weights are exported (12 MB compressed). The export covers the 12,087 movies that have at least 100 ratings and a TMDB poster. They are served as static shards to the frontend ([docs/](docs/)); there is no backend.
 
+## TV shows
+
+MovieLens has no TV ratings, so the TV side of the site does not use EASE. [scripts/fetch_tv.py](scripts/fetch_tv.py) pulls the ~3,000 most-voted series on TMDB (skipping talk, news, reality and soap genres) along with each show's TMDB "recommendations" list. In the browser ([docs/tv.js](docs/tv.js)), each show you rate votes for the shows on its list, and more weakly for shows that list it. Earlier picks count more, and votes use the same (stars − 3)³ weighting as movies. It is a ranking over TMDB's links, not a trained model, so the results above don't apply to it. Movie and TV ratings are stored separately.
+
 ## Run it locally
 
 ```bash
@@ -69,6 +73,7 @@ python scripts/evaluate.py                            # model comparison -> resu
 TMDB_API_KEY=... python scripts/fetch_posters.py      # poster paths from TMDB (free key)
 python scripts/export_model.py ease                   # train + export -> artifacts/
 python scripts/export_static.py                       # artifacts -> docs/data/ (browser model)
+TMDB_API_KEY=... python scripts/fetch_tv.py           # TV catalog -> docs/data/tv.json
 
 cd docs && python -m http.server 5500                 # site at http://localhost:5500
 ```
@@ -85,7 +90,7 @@ This project uses the [MovieLens](https://grouplens.org/datasets/movielens/) dat
 
 > F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. *ACM Transactions on Interactive Intelligent Systems (TiiS)* 5, 4, Article 19 (December 2015), 19 pages. https://doi.org/10.1145/2827872
 
-Movie posters are provided by [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Movie and TV posters, and TV show data, are provided by [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 <img src="docs/tmdb-logo.svg" alt="TMDB logo" height="14">
 
