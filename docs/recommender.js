@@ -100,6 +100,16 @@ const Rec = (() => {
       sims[i] = -Infinity;
       return top(sims, n, () => true).map((j) => ({ ...movies[j], similarity: Math.round(sims[j] * 1000) / 1000 }));
     },
+    // Raw EASE scores over the whole catalog (aligned with catalog()), for blending with TV.
+    // null when no rating moves the scores. scores.because = [firstIdx, secondIdx], -1 when unset.
+    async scores(rated) {
+      await init();
+      const used = Object.entries(rated).map(([id, r]) => [index.get(+id), r])
+        .filter(([i, r]) => i !== undefined && r !== NEUTRAL);
+      if (!used.length) return null;
+      return scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
+    },
+    minRating: 4, // meta.min_rating is 3.5; with whole stars a "like" is 4+
     async updated() { await init(); return meta.updated; },
     async catalog() { await init(); return movies; },
   };

@@ -84,6 +84,15 @@ const TV = (() => {
       sims[i] = -Infinity;
       return top(sims, n).map((j) => shows[j]);
     },
+    // Raw link scores over the whole catalog (aligned with catalog()), for blending with movies.
+    async scores(rated) {
+      await init();
+      const used = Object.entries(rated).map(([id, r]) => [index.get(+id), r])
+        .filter(([i, r]) => i !== undefined && r !== NEUTRAL);
+      if (!used.length) return null;
+      return scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
+    },
+    minRating: MIN_RATING,
     async catalog() { await init(); return shows; },
     async genres() {
       await init();

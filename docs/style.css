@@ -173,3 +173,14 @@ dialog { border-radius: 0; border: 1px solid var(--accent); }
   .top-inner { flex-wrap: wrap; height: auto; padding-block: 8px; row-gap: 6px; }
   .mode-btn { padding: 4px 10px; font-size: 13px; }
 }
+
+/* FILM / TV badge on each poster */
+.poster-wrap { position: relative; }
+.kind-badge {
+  position: absolute; top: 6px; right: 6px; padding: 2px 6px;
+  font-family: var(--stub); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  border: 1px solid currentColor; background: rgb(0 0 0 / 0.72); pointer-events: none;
+}
+.kind-badge.movie { color: #f2e8d5; }
+.kind-badge.tv { color: #5fd3e8; }
+.ranked .rank { z-index: 1; }

@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Movie Recommender</title>
-  <meta name="description" content="Rate a few movies and get personalized recommendations from a matrix factorization model trained on 33M MovieLens ratings.">
+  <meta name="description" content="Rate a few movies and TV shows and get personalized recommendations for both, from an EASE model trained on 33M MovieLens ratings plus TMDB data.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="top">
     <div class="wrap top-inner">
       <h1>Movie Recommender</h1>
-      <div id="mode-switch" class="mode-switch" role="group" aria-label="Recommend movies or TV shows" hidden>
-        <button class="mode-btn active" data-mode="movie" aria-pressed="true">Movies</button>
-        <button class="mode-btn" data-mode="tv" aria-pressed="false">TV</button>
+      <div id="mode-switch" class="mode-switch" role="group" aria-label="Show movies, TV shows or both" hidden>
+        <button class="mode-btn active" data-kind="all" aria-pressed="true">All</button>
+        <button class="mode-btn" data-kind="movie" aria-pressed="false">Movies</button>
+        <button class="mode-btn" data-kind="tv" aria-pressed="false">TV</button>
       </div>
       <nav>
         <button class="tab active" data-view="rate">Rate</button>
@@ -128,13 +129,25 @@
         under a millisecond. The site shows
         the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
 
-      <h3>TV shows</h3>
-      <p>MovieLens has no TV ratings, so the TV side doesn't use EASE. Instead, a monthly script pulls a few
-        thousand of the most-voted series on TMDB along with each one's "recommendations" list. Each show you
-        rate votes for the shows on its list (and, more weakly, for shows that list it), with earlier picks
-        counting more. Votes use the same star weighting as movies, so a 5-star show counts 8 times as much as a
-        4-star one. This is a ranking over TMDB's links rather than a trained model, so the evaluation numbers
-        above don't apply to it.</p>
+      <h3>TV shows, and mixing the two</h3>
+      <p>MovieLens has no TV ratings, and no dataset used here has the same people rating both movies and
+        shows. So the site combines three sources into one ranking:</p>
+      <ul>
+        <li><strong>Movie to movie:</strong> the EASE model above.</li>
+        <li><strong>Show to show:</strong> a monthly script pulls a few thousand of the most-voted series on TMDB
+          along with each one's "recommendations" list. Each show you rate votes for the shows on its list (and,
+          more weakly, for shows that list it), with earlier picks counting more.</li>
+        <li><strong>Movie to show and back:</strong> content similarity from TMDB metadata: shared keywords,
+          cast, directors, writers and creators, genres, original language, decade and plot-summary words,
+          each weighted by how rare it is (TF-IDF) and compared by cosine similarity. Each title keeps its 20
+          closest matches of the other kind.</li>
+      </ul>
+      <p>Each source is scaled so its best match scores 1, then mixed by how much of your liking came from
+        movies versus shows. Content links count 60% as much, since "similar content" is weaker evidence than
+        "people who liked this also liked that". If you've rated only movies, your movie ranking is exactly the
+        EASE ranking. The All / Movies / TV switch only filters what you see; your ratings always count on both
+        sides. The TV and cross-over parts are rankings over TMDB data rather than trained models, so the
+        evaluation numbers above apply only to movie-to-movie picks.</p>
 
       <p class="sub">Full code, evaluation scripts and results:
         <a href="https://github.com/KennedyJohnson/movie-recommender">github.com/KennedyJohnson/movie-recommender</a></p>
@@ -172,9 +185,10 @@
     <p>Built by <a href="https://kennedyjohnson.github.io/">Kennedy Johnson</a> ·
       <a href="https://github.com/KennedyJohnson/movie-recommender">Source code and model comparison</a></p>
   </footer>
-  <script src="recommender.js"></script>
-  <script src="tv.js"></script>
-  <script src="app.js"></script>
+  <script src="recommender.js?v=5"></script>
+  <script src="tv.js?v=5"></script>
+  <script src="hybrid.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

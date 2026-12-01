@@ -7,7 +7,8 @@ recommendation list, and keeps only links that point inside the catalog.
     TMDB_API_KEY=... python scripts/fetch_tv.py [n_shows] [min_votes]
 
 Writes docs/data/tv.json: a list of shows, most-voted first, where `recs` holds catalog
-indices in TMDB's order (best first).
+indices in TMDB's order (best first). Also writes data/tv_meta.json (keywords, people,
+overview) for scripts/build_bridge.py; that file is not published.
 """
 import json
 import os
@@ -18,11 +19,17 @@ from pathlib import Path
 
 import requests
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "data" / "tv.json"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs" / "data" / "tv.json"
+META = ROOT / "data" / "tv_meta.json"
 API = "https://api.themoviedb.org/3"
 REC_PAGES = 2  # 20 recommendations per page
 # talk shows, news, reality and soaps dominate raw vote counts but make poor recommendations
 SKIP_GENRES = {10767, 10763, 10764, 10766}
+# TMDB's TV genres, mapped onto the MovieLens names the movie catalog uses, so one genre
+# filter works across both
+GENRE_MAP = {"Action & Adventure": ["Action", "Adventure"], "Sci-Fi & Fantasy": ["Sci-Fi", "Fantasy"],
+             "War & Politics": ["War"], "Kids": ["Children"], "Family": ["Children"]}
 
 
 def main(n_shows="3000", min_votes="200"):
@@ -57,7 +64,7 @@ def main(n_shows="3000", min_votes="200"):
     print(f"{len(shows):,} shows from {page} discover pages")
 
     def details(show):
-        d = get(f"/tv/{show['id']}", append_to_response="external_ids,recommendations")
+        d = get(f"/tv/{show['id']}", append_to_response="external_ids,recommendations,keywords,aggregate_credits")
         recs = [r["id"] for r in d["recommendations"]["results"]]
         for p in range(2, min(REC_PAGES, d["recommendations"]["total_pages"]) + 1):
             recs += [r["id"] for r in get(f"/tv/{show['id']}/recommendations", page=p)["results"]]
@@ -67,14 +74,15 @@ def main(n_shows="3000", min_votes="200"):
         fetched = list(pool.map(details, shows))
 
     index = {s["id"]: i for i, s in enumerate(shows)}
-    out = []
+    out, meta = [], []
     for show, (d, recs) in zip(shows, fetched):
         first = show.get("first_air_date") or ""
+        names = [genres[g] for g in show["genre_ids"] if g in genres]
         out.append({
             "id": show["id"],
             "title": show["name"],
             "year": int(first[:4]) if first[:4].isdigit() else None,
-            "genres": [genres[g] for g in show["genre_ids"] if g in genres],
+            "genres": list(dict.fromkeys(m for g in names for m in GENRE_MAP.get(g, [g]))),
             "tmdb": show["id"],
             "imdb": (d.get("external_ids") or {}).get("imdb_id") or None,
             "poster": show["poster_path"],
@@ -82,7 +90,19 @@ def main(n_shows="3000", min_votes="200"):
             "avg": round(show["vote_average"] / 2, 2),  # TMDB rates out of 10
             "recs": [index[r] for r in dict.fromkeys(recs) if r in index and r != show["id"]],
         })
+        meta.append({
+            "id": show["id"],
+            "genres": names,
+            "keywords": [k["id"] for k in (d.get("keywords") or {}).get("results", [])],
+            "cast": [c["id"] for c in (d.get("aggregate_credits") or {}).get("cast", [])[:8]],
+            "crew": [c["id"] for c in d.get("created_by", [])],
+            "overview": d.get("overview") or "",
+            "language": d.get("original_language"),
+            "year": out[-1]["year"],
+        })
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    META.parent.mkdir(exist_ok=True)
+    META.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     linked = sum(bool(s["recs"]) for s in out)
     print(f"Wrote {len(out):,} shows to {OUT} ({linked:,} with in-catalog recommendations)")
 
