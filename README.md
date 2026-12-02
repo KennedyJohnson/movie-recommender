@@ -1,6 +1,6 @@
 # Movie Recommender
 
-Rate a few movies and get a ranked list of what to watch next.
+Rate a few movies or TV shows and get a ranked list of what to watch next.
 
 **Live demo:** https://kennedyjohnson.github.io/movie-recommender/
 
@@ -58,6 +58,16 @@ Keeping only the 50, 100, 200 or 500 strongest weights per movie gives test nDCG
 - **New users:** visitors aren't in the training data, and EASE doesn't need them to be. A visitor's scores are the sum of the weight rows for the movies they rated 3.5★ or more, which takes under a millisecond with no retraining ([docs/recommender.js](docs/recommender.js)). Each recommendation is labelled "Because you liked X", where X is the rated movie whose weighted row added the most to its score. EASE is a sum over rated movies, so that attribution is exact rather than a post-hoc explanation. The API can still serve ALS, SVDF or PMF (`export_model.py als|svdf|pmf`).
 - **Serving:** only the pruned EASE weights are exported (12 MB compressed). The export covers the 12,087 movies that have at least 100 ratings and a TMDB poster. They are served as static shards to the frontend ([docs/](docs/)); there is no backend.
 
+## Movies and TV together
+
+MovieLens has no TV ratings, and none of the data here has the same people rating both movies and shows. So the site blends three sources into one ranking ([docs/hybrid.js](docs/hybrid.js)):
+
+- **Movie → movie:** EASE, as above.
+- **Show → show:** [scripts/fetch_tv.py](scripts/fetch_tv.py) pulls the ~3,000 most-voted series on TMDB (skipping talk, news, reality and soap genres) and each show's TMDB "recommendations" list. Each rated show votes for the shows on its list, and more weakly for shows that list it, with earlier picks counting more ([docs/tv.js](docs/tv.js)).
+- **Movie ↔ show:** [scripts/build_bridge.py](scripts/build_bridge.py) compares titles by TMDB metadata: keywords, cast, directors/writers/creators, genres, original language, decade and plot-summary words. Each group is TF-IDF weighted, titles are compared by cosine similarity, and the 20 closest titles of the other kind are kept (~0.9 MB). Similarity alone favours obscure titles (Nolan fans got *The Time Tunnel*), so cross links are scaled by popularity percentile⁴. With that, Sopranos fans get Goodfellas and The Departed, and rom-com fans get Friends and Bridgerton. On real data, content similarity rediscovers 27% of TMDB's own top-20 TV recommendations, against ~1% by chance.
+
+Every source uses the same (stars − 3)³ vote weighting. Each one is scaled so its best title scores 1, then mixed by how much of your liking came from movies versus shows. Content links count 60%, since "similar content" is weaker evidence than co-ratings. With only movie ratings, the movie ranking is exactly the EASE ranking. In the All view, results are interleaved so each kind gets 30–70% of every stretch of the list, leaning toward the kind you've rated more. Pure score order would bury TV for someone who rated only movies, and vice versa. An All / Movies / TV switch (default All) filters what you browse and what's recommended, and ratings on both sides always count. The TV and cross-over parts are rankings over TMDB data, not trained models, so the results table above applies only to movie-to-movie picks.
+
 ## Run it locally
 
 ```bash
@@ -69,6 +79,8 @@ python scripts/evaluate.py                            # model comparison -> resu
 TMDB_API_KEY=... python scripts/fetch_posters.py      # poster paths from TMDB (free key)
 python scripts/export_model.py ease                   # train + export -> artifacts/
 python scripts/export_static.py                       # artifacts -> docs/data/ (browser model)
+TMDB_API_KEY=... python scripts/fetch_tv.py           # TV catalog -> docs/data/tv.json
+TMDB_API_KEY=... python scripts/build_bridge.py       # movie<->TV links -> docs/data/bridge.bin
 
 cd docs && python -m http.server 5500                 # site at http://localhost:5500
 ```
@@ -85,7 +97,7 @@ This project uses the [MovieLens](https://grouplens.org/datasets/movielens/) dat
 
 > F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. *ACM Transactions on Interactive Intelligent Systems (TiiS)* 5, 4, Article 19 (December 2015), 19 pages. https://doi.org/10.1145/2827872
 
-Movie posters are provided by [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Movie and TV posters, and TV show data, are provided by [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 <img src="docs/tmdb-logo.svg" alt="TMDB logo" height="14">
 
