@@ -208,7 +208,7 @@ function renderRecs() {
   $("recs-more").hidden = shown.length >= matches.length;
 }
 
-// --- Letterboxd import (all parsing happens in the browser) ---
+// --- Ratings import from IMDb or Letterboxd (all parsing happens in the browser) ---
 
 // RFC 4180 CSV parser: quoted fields may contain commas, doubled quotes and line breaks.
 function parseCSV(text) {
@@ -233,53 +233,95 @@ function parseCSV(text) {
 
 // Titles compare case, accent and punctuation insensitively; "Matrix, The" matches "The Matrix".
 function normTitle(s) {
-  return s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  return s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/^(.*), (the|a|an)$/, "$2 $1")
     .replace(/[^a-z0-9]/g, "");
 }
 
-async function importLetterboxd(file) {
-  const status = $("import-status");
-  status.textContent = "Reading the file…";
-  const rows = parseCSV((await file.text()).replace(/^﻿/, "")).filter((r) => r.some((c) => c.trim()));
-  const [header = [], ...body] = rows;
-  const [nameCol, yearCol, ratingCol] = ["Name", "Year", "Rating"].map((h) => header.indexOf(h));
-  if (nameCol < 0 || ratingCol < 0) throw new Error("This does not look like a Letterboxd ratings.csv file.");
-
-  const catalog = await Rec.catalog();
+// Letterboxd ratings.csv: Name, Year, Rating (0.5 to 5). Films only, matched by title and year.
+async function letterboxdMatcher() {
   const byKey = new Map(), byTitle = new Map();
-  for (const m of catalog) {
+  for (const m of await Rec.catalog()) {
     const t = normTitle(m.title), key = `${t}|${m.year}`;
     if (!byKey.has(key) || byKey.get(key).n < m.n) byKey.set(key, m); // keep the most-rated copy on a collision
     byTitle.set(t, [...(byTitle.get(t) || []), m]);
   }
-
-  let added = 0, updated = 0, same = 0, unrated = 0;
-  const unmatched = [];
-  for (const row of body) {
-    const stars = parseFloat(row[ratingCol]); // Letterboxd uses 0.5 to 5 in half steps
-    if (!(stars >= 0.5)) { unrated++; continue; } // logged or watched without a rating
-    const title = row[nameCol] || "", year = (row[yearCol] || "").trim(), t = normTitle(title);
+  return (title, year) => {
+    const t = normTitle(title);
     let movie = byKey.get(`${t}|${year}`);
     if (!movie && !year && (byTitle.get(t) || []).length === 1) movie = byTitle.get(t)[0]; // no year: accept a unique title
-    if (!movie) { unmatched.push(year ? `${title} (${year})` : title); continue; }
-    const value = Math.min(5, Math.max(1, Math.round(stars))); // 0.5 to 5 becomes 1 to 5 whole stars
-    if (!(movie.id in ratings.movie)) added++;
-    else if (ratings.movie[movie.id] !== value) updated++;
+    return movie && { type: "movie", item: movie };
+  };
+}
+
+// IMDb ratings export: Const (tt id), Your Rating (1 to 10), Title Type. Movies and shows, matched exactly by IMDb id.
+async function imdbMatcher() {
+  const byId = new Map();
+  for (const m of await Rec.catalog()) if (m.imdb) byId.set(m.imdb, { type: "movie", item: m });
+  for (const s of await TV.catalog().catch(() => [])) if (s.imdb && !byId.has(s.imdb)) byId.set(s.imdb, { type: "tv", item: s });
+  return (id) => byId.get(id.trim());
+}
+
+const FORMATS = {
+  imdb: { noun: "titles", toStars: (r) => r / 2 }, // 1 to 10 becomes 0.5 to 5, so 7/10 rounds to 4 stars (a like)
+  letterboxd: { noun: "films", toStars: (r) => r }, // already 0.5 to 5 in half steps
+};
+
+async function importRatings(file) {
+  const status = $("import-status");
+  status.textContent = "Reading the file…";
+  const rows = parseCSV((await file.text()).replace(/^\uFEFF/, "")).filter((r) => r.some((c) => c.trim()));
+  const [header = [], ...body] = rows;
+  const col = (h) => header.indexOf(h);
+
+  let format, match;
+  if (col("Const") >= 0) {
+    if (col("Your Rating") < 0) throw new Error("This looks like an IMDb list or watchlist. Export your Ratings page instead (it has a “Your Rating” column).");
+    format = "imdb";
+    const m = await imdbMatcher(), typeCol = col("Title Type");
+    match = (row) => (/episode/i.test(row[typeCol] || "") ? "episode" : m(row[col("Const")] || ""));
+  } else if (col("Name") >= 0 && col("Rating") >= 0) {
+    format = "letterboxd";
+    const m = await letterboxdMatcher();
+    match = (row) => m(row[col("Name")] || "", (row[col("Year")] || "").trim());
+  } else {
+    throw new Error("This doesn't look like an IMDb ratings export or a Letterboxd ratings.csv file.");
+  }
+  const ratingCol = col(format === "imdb" ? "Your Rating" : "Rating");
+  const titleOf = (row) => {
+    const title = row[col(format === "imdb" ? "Title" : "Name")] || row[col("Const")] || "", year = (row[col("Year")] || "").trim();
+    return year ? `${title} (${year})` : title;
+  };
+
+  let added = 0, updated = 0, same = 0, unrated = 0, episodes = 0;
+  const kinds = { movie: 0, tv: 0 }, unmatched = [];
+  for (const row of body) {
+    const stars = FORMATS[format].toStars(parseFloat(row[ratingCol]));
+    if (!(stars >= 0.5)) { unrated++; continue; } // logged or watched without a rating
+    const hit = match(row);
+    if (hit === "episode") { episodes++; continue; } // ratings are per show here, not per episode
+    if (!hit) { unmatched.push(titleOf(row)); continue; }
+    const value = Math.min(5, Math.max(1, Math.round(stars))); // whole stars, 1 to 5
+    const stored = ratings[hit.type];
+    if (!(hit.item.id in stored)) added++;
+    else if (stored[hit.item.id] !== value) updated++;
     else same++;
-    ratings.movie[movie.id] = value; // the imported rating replaces any rating already set here
+    stored[hit.item.id] = value; // the imported rating replaces any rating already set here
+    kinds[hit.type]++;
   }
   store.save();
   updateBar();
   loadRateGrid(true).catch(console.error);
 
   const matched = added + updated + same;
+  const split = format === "imdb" ? ` (${kinds.movie} ${kinds.movie === 1 ? "movie" : "movies"}, ${kinds.tv} ${kinds.tv === 1 ? "show" : "shows"})` : "";
   const sample = unmatched.slice(0, 8).join("; ");
-  status.textContent = `Matched ${matched} of ${matched + unmatched.length} rated films (${added} new, ${updated} updated, ${same} unchanged). `
-    + `Not found: ${unmatched.length}${unmatched.length ? ` (${sample}${unmatched.length > 8 ? "; …" : ""})` : ""}. `
-    + `${unrated} entries without a rating were skipped.`;
+  status.textContent = `${format === "imdb" ? "IMDb" : "Letterboxd"}: matched ${matched} of ${matched + unmatched.length} rated ${FORMATS[format].noun}${split}; `
+    + `${added} new, ${updated} updated, ${same} unchanged. `
+    + `Not in this catalog: ${unmatched.length}${unmatched.length ? ` (${sample}${unmatched.length > 8 ? "; …" : ""})` : ""}.`
+    + (episodes ? ` ${episodes} episode ${episodes === 1 ? "rating was" : "ratings were"} skipped.` : "")
+    + (unrated ? ` ${unrated} ${unrated === 1 ? "entry" : "entries"} without a rating ${unrated === 1 ? "was" : "were"} skipped.` : "");
 }
-
 
 async function showSimilar(item) {
   $("similar-title").textContent = `Because you're looking at ${item.title}`;
@@ -328,7 +370,6 @@ function applyKindText() {
   $("rate-lede").innerHTML = K().lede;
   $("search").placeholder = `Search for ${K().search}…`;
   $("hide-rated-text").textContent = `Hide ${K().nouns} I've rated`;
-  $("import").hidden = kind === "tv"; // Letterboxd only logs films
 }
 
 // The switch filters what you browse and what gets recommended; ratings always count across both.
@@ -354,13 +395,13 @@ for (const id of ["rec-genre", "year-min", "year-max", "hide-rated"]) {
   $(id).addEventListener("change", () => { recsLimit = 40; renderRecs(); });
 }
 $("recs-more").addEventListener("click", () => { recsLimit += 40; renderRecs(); });
-$("lb-file").addEventListener("change", (e) => {
+$("import-file").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  importLetterboxd(file).catch((err) => {
+  importRatings(file).catch((err) => {
     console.error(err);
     $("import-status").textContent = err.message || "Could not read that file.";
-  });
+  }).finally(() => { e.target.value = ""; }); // lets the same file be chosen again
 });
 $("reset").addEventListener("click", () => {
   ratings = { movie: {}, tv: {} };

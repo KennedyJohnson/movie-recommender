@@ -31,10 +31,13 @@
       <p id="rate-lede" class="lede">Rate at least <strong>5 movies</strong> you've seen. The model solves for your taste
         profile on the fly and ranks over 12,000 movies for you.</p>
       <details id="import" class="import">
-        <summary>Import ratings from Letterboxd</summary>
-        <p class="sub">In Letterboxd, export your data from settings, then choose the <code>ratings.csv</code> file from the zip.
-          It is read in your browser and never uploaded. Your half-star ratings map to 1 to 5 stars.</p>
-        <input id="lb-file" type="file" accept=".csv,text/csv" aria-label="Letterboxd ratings.csv">
+        <summary>Import ratings from IMDb or Letterboxd</summary>
+        <p class="sub"><strong>IMDb</strong> (movies and TV): open Your Ratings, choose the ⋯ menu, then Export, and pick the CSV file.
+          Your 1 to 10 ratings are halved, so 7/10 becomes 4 stars.</p>
+        <p class="sub"><strong>Letterboxd</strong> (films): export your data from settings, then pick <code>ratings.csv</code> from the zip.
+          Half-star ratings round to whole stars.</p>
+        <p class="sub">The file is read in your browser and never uploaded.</p>
+        <input id="import-file" type="file" accept=".csv,text/csv" aria-label="IMDb or Letterboxd ratings CSV">
         <p id="import-status" class="sub" role="status"></p>
       </details>
       <div class="controls">
@@ -190,7 +193,7 @@
   <script src="recommender.js?v=5"></script>
   <script src="tv.js?v=5"></script>
   <script src="hybrid.js?v=9"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
