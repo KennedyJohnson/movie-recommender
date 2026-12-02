@@ -1,4 +1,4 @@
-# Movie Recommender
+# Movie & TV Recommender
 
 Rate movies or TV shows → ranked recommendations. Builds on the DSCI-4093 capstone (its notebooks/R code now live in `capstone/`; data not included). Site: `docs/` on GitHub Pages (legacy branch build, main /docs). The deployed model is **EASE** and runs fully in the browser; there is no backend (the old FastAPI app and Render deploy were removed)..
 

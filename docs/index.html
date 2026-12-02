@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Movie Recommender</title>
+  <title>Movie &amp; TV Recommender</title>
   <meta name="description" content="Rate a few movies and TV shows and get personalized recommendations for both, from an EASE model trained on 33M MovieLens ratings plus TMDB data.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 <body>
   <header class="top">
     <div class="wrap top-inner">
-      <h1>Movie Recommender</h1>
+      <h1>Movie &amp; TV Recommender</h1>
       <div id="mode-switch" class="mode-switch" role="group" aria-label="Show movies, TV shows or both" hidden>
         <button class="mode-btn active" data-kind="all" aria-pressed="true">All</button>
         <button class="mode-btn" data-kind="movie" aria-pressed="false">Movies</button>
@@ -63,7 +63,7 @@
       <h2>Methods</h2>
 
       <h3>Where this started</h3>
-      <p>This app builds on my senior capstone, <a href="https://github.com/KennedyJohnson/movie-recommender/tree/main/capstone">DSCI 4093</a>
+      <p>This app builds on my senior capstone, <a href="https://github.com/KennedyJohnson/movie-tv-recommender/tree/main/capstone">DSCI 4093</a>
         (<a href="https://kennedyjohnson.github.io/DSCI%204093%20Presentation.pdf">presentation slides</a>),
         which benchmarked eight recommender algorithms on the MovieLens 32M dataset: user- and item-based
         collaborative filtering, popularity, random, LIBMF, SVD, SVDF and ALS. They were compared on sparse,
@@ -152,7 +152,7 @@
         evaluation numbers above apply only to movie-to-movie picks.</p>
 
       <p class="sub">Full code, evaluation scripts and results:
-        <a href="https://github.com/KennedyJohnson/movie-recommender">github.com/KennedyJohnson/movie-recommender</a></p>
+        <a href="https://github.com/KennedyJohnson/movie-tv-recommender">github.com/KennedyJohnson/movie-tv-recommender</a></p>
     </section>
   </main>
 
@@ -185,7 +185,7 @@
       <em>ACM Transactions on Interactive Intelligent Systems</em> 5, 4, Article 19 (December 2015), 19 pages.
       <a href="https://doi.org/10.1145/2827872">https://doi.org/10.1145/2827872</a></p>
     <p>Built by <a href="https://kennedyjohnson.github.io/">Kennedy Johnson</a> ·
-      <a href="https://github.com/KennedyJohnson/movie-recommender">Source code and model comparison</a></p>
+      <a href="https://github.com/KennedyJohnson/movie-tv-recommender">Source code and model comparison</a></p>
   </footer>
   <script src="recommender.js?v=5"></script>
   <script src="tv.js?v=5"></script>
