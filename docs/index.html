@@ -146,8 +146,9 @@
       <p>Each source is scaled so its best match scores 1, then mixed by how much of your liking came from
         movies versus shows. Content links count 60% as much, since "similar content" is weaker evidence than
         "people who liked this also liked that". If you've rated only movies, your movie ranking is exactly the
-        EASE ranking. The All / Movies / TV switch only filters what you see; your ratings always count on both
-        sides. The TV and cross-over parts are rankings over TMDB data rather than trained models, so the
+        EASE ranking. In the All view the list is interleaved so movies and shows each get 30 to 70% of it,
+        leaning toward the kind you've rated more. The All / Movies / TV switch only filters what you see;
+        your ratings always count on both sides. The TV and cross-over parts are rankings over TMDB data rather than trained models, so the
         evaluation numbers above apply only to movie-to-movie picks.</p>
 
       <p class="sub">Full code, evaluation scripts and results:
@@ -188,8 +189,8 @@
   </footer>
   <script src="recommender.js?v=5"></script>
   <script src="tv.js?v=5"></script>
-  <script src="hybrid.js?v=7"></script>
-  <script src="app.js?v=5"></script>
+  <script src="hybrid.js?v=9"></script>
+  <script src="app.js?v=6"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

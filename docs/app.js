@@ -188,10 +188,12 @@ function renderRecs() {
   const genre = $("rec-genre").value, from = yearInput("year-min"), to = yearInput("year-max");
   const hideRated = $("hide-rated").checked;
   const yearBounded = from != null || to != null;
-  const matches = ranking.filter((m) => (kind === "all" || m.type === kind)
+  const filtered = ranking.filter((m) => (kind === "all" || m.type === kind)
     && (!hideRated || !isRated(m))
     && (!genre || m.genres.includes(genre))
     && (!yearBounded || (m.year != null && (from == null || m.year >= from) && (to == null || m.year <= to))));
+  // "All" keeps a steady mix of movies and shows instead of letting one kind crowd out the other
+  const matches = kind === "all" ? Hybrid.mix(filtered, Hybrid.tvShare(ratings)) : filtered;
   if (!matches.length) {
     $("recs-status").textContent = ranking.length
       ? `No ${K().nouns} match these filters. Try widening them.`

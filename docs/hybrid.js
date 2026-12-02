@@ -11,6 +11,10 @@ const Hybrid = (() => {
   // popularity percentile ^ POP_GAMMA; 4 was picked by eye on real data (γ0: "The Time
   // Tunnel" for Nolan fans; γ4: Goodfellas/The Departed for Sopranos fans, Friends for rom-coms).
   const POP_GAMMA = 4;
+  // In the All view each kind gets 30-70% of results, wherever you are in the list, leaning
+  // toward the kind you've rated more. Pure score order would bury TV for movie-only raters
+  // (and vice versa), since cross links are discounted.
+  const MIX_MIN = 0.3, MIX_MAX = 0.7;
   const NEUTRAL = 3;
   let movies, shows, bridge, loading;
 
@@ -143,9 +147,33 @@ const Hybrid = (() => {
       ];
       return all.sort((a, b) => b.score - a.score);
     },
+    // Target TV share for the All view: your share of liked weight on TV, clamped to 30-70%.
+    tvShare(ratings) {
+      const wm = likedWeight(ratings.movie || {}), wt = likedWeight(ratings.tv || {});
+      const s = wm + wt > 0 ? wt / (wm + wt) : 0.5;
+      return Math.min(MIX_MAX, Math.max(MIX_MIN, s));
+    },
+    // Interleaves an already score-sorted list so that, at every position, the TV count stays as
+    // close as possible to `share` of the titles shown so far. Order within each kind is kept.
+    // When one kind runs out, the rest of the other follows.
+    mix(list, share) {
+      const tv = list.filter((x) => x.type === "tv"), mv = list.filter((x) => x.type !== "tv");
+      const out = [];
+      let i = 0, j = 0;
+      while (i < tv.length || j < mv.length) {
+        // the kind furthest below its target share goes next; a tie goes to the higher score
+        const n = out.length + 1, needTV = n * share - i, needMV = n * (1 - share) - j;
+        const takeTV = j >= mv.length || (i < tv.length
+          && (needTV > needMV + 1e-9 || (Math.abs(needTV - needMV) <= 1e-9 && tv[i].score >= mv[j].score)));
+        out.push(takeTV ? tv[i++] : mv[j++]);
+      }
+      return out;
+    },
     async similar(item, n, kind) {
-      const ranked = await this.recommend({ [item.type]: { [item.id]: 4 } });
-      return ranked.filter((x) => !(x.type === item.type && x.id === item.id) && (kind === "all" || x.type === kind)).slice(0, n);
+      const rated = { [item.type]: { [item.id]: 4 } };
+      const ranked = (await this.recommend(rated)).filter((x) => !(x.type === item.type && x.id === item.id)
+        && (kind === "all" || x.type === kind));
+      return (kind === "all" ? this.mix(ranked, this.tvShare(rated)) : ranked).slice(0, n);
     },
     async genres(kind) {
       await init();
