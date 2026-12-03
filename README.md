@@ -4,6 +4,10 @@ Rate a few movies or TV shows and get a ranked list of what to watch next.
 
 **Live demo:** https://kennedyjohnson.github.io/movie-tv-recommender/
 
+A quick look at the live demo. Click it for the full-quality video.
+
+[![Rating five movies and getting a ranked list of recommendations](media/demo.gif)](media/demo.mp4)
+
 This project builds on my senior capstone, DSCI 4093 ([code and notebooks](capstone/), [presentation slides](https://kennedyjohnson.github.io/DSCI%204093%20Presentation.pdf)). The capstone compared eight recommender algorithms on MovieLens 32M and found that only **SVDF** (Funk SVD) and **PMF** consistently beat the popularity baseline at every data size. Here I re-run that comparison on the latest MovieLens release, add implicit-feedback ALS, and deploy the best ranking model as a web app.
 
 ## Results
